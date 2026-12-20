@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f2f2f7">
 <meta name="robots" content="noindex">
 <title>자취 후보 지역 지도</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -12,96 +13,142 @@
 const GOOGLE_MAPS_KEY = "";
 </script>
 <style>
-:root{--ink:#17212b;--sub:#55626e;--line:#dfe4e8;--area:#6b2fd6;--l4:#00a5de;--bus:#e0232e}
-*{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0}
-body{display:flex;color:var(--ink);background:#fff;font:17px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all}
-#map{flex:1;height:100%;background:#e9edf0}
-aside{width:370px;overflow-y:auto;padding:22px 20px calc(20px + env(safe-area-inset-bottom));border-right:1px solid var(--line)}
-h1{font-size:25px;line-height:1.25;margin:0 0 14px}
-button{font:inherit;color:inherit;background:#fff;border:1px solid var(--line);border-radius:10px;min-height:46px;padding:6px 12px;cursor:pointer}
-button:focus-visible{outline:3px solid var(--l4);outline-offset:2px}
-.row{display:flex;gap:8px;margin-bottom:10px}.row button{flex:1}
-button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
-.key i{display:inline-block;width:20px;height:5px;border-radius:3px;margin-right:7px;vertical-align:middle;background:var(--c)}
-.key button[aria-pressed=true]{background:#fff;color:var(--ink);border:2px solid var(--c)}
-.key button[aria-pressed=false]{color:#7b8791;text-decoration:line-through}
-#list{display:grid;border-top:1px solid var(--line);margin-top:14px}
-#list button{border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;padding:11px 4px}
-#list b{font-size:19px;color:var(--area)}#list span{display:block;font-size:15px;color:var(--sub)}
-#list strong{color:var(--ink)}#list em{font-style:normal;color:var(--bus);font-weight:700}
-aside p{font-size:14px;color:var(--sub);margin:14px 0 0}
+:root{--ink:#1d1d1f;--sub:#62626a;--line:#e3e3e8;--bg:#f2f2f7;--fill:#e7e7ec;--blue:#0066d6;--area:#6b2fd6;--l4:#00a5de;--bus:#e0232e;--good:#127a3a;--bad:#b84300;--tab:54px;--ease:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden}
+body{color:var(--ink);background:var(--bg);font:17px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#map{position:fixed;inset:0;background:#e9edf0;font-family:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+a{color:var(--blue);text-decoration:none}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+h1,h2,h3,p,ul{margin:0;padding:0}
+/* 패널 */
+#panel{position:fixed;z-index:1100;left:16px;top:16px;bottom:16px;width:392px;display:flex;flex-direction:column;background:var(--bg);border-radius:22px;box-shadow:0 8px 34px #0003,0 0 0 .5px #0002;overflow:hidden;transition:width .32s var(--ease)}
+#panel.wide{width:min(760px,calc(100vw - 340px))}
+#top{flex:none;padding:18px 18px 10px;position:relative}
+#top h1{font-size:27px;line-height:1.2;font-weight:700;letter-spacing:-.02em;padding-right:48px}
+#top p{font-size:15px;color:var(--sub);margin-top:3px;padding-right:48px}
+#x{position:absolute;right:14px;top:14px;width:44px;height:44px;display:grid;place-items:center}
+#x i{width:30px;height:30px;border-radius:50%;background:var(--fill);display:grid;place-items:center;color:var(--sub)}
+#body{flex:1;overflow-y:auto;padding:4px 16px 24px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#tabs{display:flex;gap:2px;flex:none;margin:16px 16px 0;padding:3px;border-radius:12px;background:var(--fill)}
+#tabs button{flex:1;min-height:40px;border-radius:9px;font-size:15px;font-weight:600;color:var(--sub)}
+#tabs svg{display:none}#tabs [data-t=map]{display:none}
+#tabs button[aria-selected=true]{background:#fff;color:var(--ink);box-shadow:0 1px 4px #0002}
+/* 묶음 카드 */
+.box{background:#fff;border-radius:16px;margin:0 0 12px;overflow:hidden}
+.box.pad{padding:14px 16px}
+.cap{font-size:14px;font-weight:600;color:var(--sub);margin:20px 4px 7px}
+.note{font-size:14px;line-height:1.5;color:var(--sub);margin:0 4px 10px}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:11px 16px;text-align:left;color:var(--ink);position:relative}
+.row+.row:before{content:"";position:absolute;left:16px;right:0;top:0;height:1px;background:var(--line)}
+.row>span{flex:1}.row small{display:block;font-size:14px;color:var(--sub)}
+button.row:active,a.row:active{background:#ececf0}
+.chev{flex:none;color:#a5a5ad}
+.two{display:grid;grid-template-columns:1fr 1fr}
+.two>div{padding:13px 16px}.two>div+div{border-left:1px solid var(--line)}
+.two em,.who{display:block;font-style:normal;font-size:14px;color:var(--sub)}
+.big{font-size:29px;line-height:1.15;font-weight:700;letter-spacing:-.02em}.big u{text-decoration:none;font-size:16px;font-weight:600;margin-left:1px}
+.st{display:block;width:100%;text-align:left;padding:14px 16px;background:#fff;border-radius:16px;margin-bottom:10px;transition:transform .18s var(--ease)}
+.st:active{transform:scale(.98)}
+.st h2{font-size:20px;letter-spacing:-.01em;display:flex;justify-content:space-between;align-items:center}.st h2 small{font-size:14px;font-weight:500;color:var(--sub)}
+.st div{display:flex;gap:18px;margin-top:6px;font-size:15px;color:var(--sub)}.st b{color:var(--ink);font-size:17px}
+.op{display:grid;grid-template-columns:62px 1fr;gap:2px 10px;padding:11px 16px;position:relative;font-size:16px;line-height:1.4}
+.op+.op:before{content:"";position:absolute;left:88px;right:0;top:0;height:1px;background:var(--line)}
+.op i{font-style:normal;font-size:14px;font-weight:600;line-height:22px;color:var(--c)}
+.op a{grid-column:2;font-size:14px;color:var(--sub);text-decoration:underline;text-decoration-color:#c9c9d0;text-underline-offset:3px;padding:3px 0}
+.hd{font-size:17px;font-weight:700;margin:20px 4px 7px;color:var(--c)}
+.photo{display:block;width:100%;height:190px;object-fit:cover;background:var(--fill)}
+.price{font-size:25px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
+.warn{color:var(--bad);font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}
+.facts div{padding:10px 8px;text-align:center;font-size:16px;font-weight:600}.facts div+div{border-left:1px solid var(--line)}.facts small{display:block;font-weight:400;font-size:13px;color:var(--sub)}
+.trip{padding:13px 16px;position:relative}.trip+.trip{border-top:1px solid var(--line)}
+.trip p{font-size:15px;color:var(--sub)}.trip p b{color:var(--ink);font-weight:500}.trip a{display:inline-flex;align-items:center;min-height:40px;font-size:15px;font-weight:600}
+.cta{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;background:var(--blue);color:#fff;font-weight:600;margin-bottom:12px}
+.cta:active{filter:brightness(.88)}
+/* 고르기 */
+.seg{display:flex;padding:3px;border-radius:12px;background:var(--fill);gap:2px;margin-bottom:10px}
+.seg button{flex:1;min-height:40px;border-radius:9px;font-size:15px;font-weight:600;color:var(--sub);white-space:nowrap}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 4px #0002}
+.sw{flex:none;width:51px;height:31px;border-radius:99px;background:#d4d4da;position:relative;transition:background .2s}
+.sw:after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px #0003;transition:transform .22s var(--ease)}
+[aria-checked=true] .sw{background:#2aa84a}[aria-checked=true] .sw:after{transform:translateX(20px)}
+.key{flex:none;width:22px;height:6px;border-radius:3px}
+/* 비교표 */
+.ctl{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.ctl label{flex:1;display:flex;align-items:center;background:#fff;border-radius:12px;min-height:44px;padding:0 12px;font-size:15px;color:var(--sub);white-space:nowrap}
+.ctl select{flex:1;font:600 16px/1.2 inherit;font-family:inherit;color:var(--ink);border:0;background:transparent;min-height:44px;text-align:right;text-align-last:right}
+.ctl button{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;font-weight:600}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:16px;overflow:hidden}
+th{font-size:13px;font-weight:600;color:var(--sub);text-align:right;padding:10px 6px;white-space:nowrap;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left;padding-left:14px}th:last-child,td:last-child{padding-right:14px}
+th.s{color:var(--blue)}
+td{padding:10px 6px;text-align:right;font-size:17px;font-weight:600;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+tr:last-child td{border-bottom:0}tbody tr{cursor:pointer}tbody tr:hover{background:#f8f8fb}tbody tr:active{background:#ececf0}
+td:first-child{white-space:normal}
+td button{text-align:left;font-weight:600;font-size:16px;line-height:1.3;display:flex;gap:10px;align-items:center;width:100%}
+td img{flex:none;width:52px;height:52px;border-radius:10px;object-fit:cover;background:var(--fill)}
+td small{display:block;font-size:13px;font-weight:400;color:var(--sub);line-height:1.35}
+td.b{color:var(--good)}tr.over td{color:#77777f}
+.pc{display:none}.wide .pc{display:table-cell}.wide .mo{display:none}
+/* 지도 글자 */
 .lb{background:none;border:0;box-shadow:none;padding:0;white-space:nowrap;font-family:inherit}.lb:before{display:none}
-.area{font-size:17px;font-weight:800;color:#fff;background:var(--area);border-radius:8px;padding:2px 9px;box-shadow:0 1px 4px #0005}
-.sch{font-size:15px;font-weight:700;color:#fff;background:var(--ink);border-radius:8px;padding:2px 8px}
-.st,.bs{font-size:13px;font-weight:700;color:#006f96;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}.bs{color:#b3121c}
-.far .area{font-size:13px;padding:0 6px}.far .st,.far .bs{display:none}
-.leaflet-popup-content{font-size:16px;line-height:1.5}.leaflet-popup-content a{display:inline-block;padding:6px 0}
-.pill{position:absolute;transform:translate(-50%,-50%);min-height:0;min-width:0;border:2px solid #fff;border-radius:99px;background:var(--ink);color:#fff;font-size:14px;font-weight:800;line-height:1;padding:6px 9px;white-space:nowrap;box-shadow:0 1px 5px #0007}
-.pill:hover,.pill.on{background:#ffcf24;color:var(--ink);z-index:9}
+.area{font-size:16px;font-weight:700;color:#fff;background:var(--area);border-radius:9px;padding:2px 9px;box-shadow:0 1px 4px #0005}
+.sch{font-size:15px;font-weight:700;color:#fff;background:var(--ink);border-radius:9px;padding:2px 8px}
+.lb.st0,.bs{font-size:13px;font-weight:700;color:#006f96;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}.bs{color:#b3121c}
+.far .area{font-size:13px;padding:0 6px}.far .st0,.far .bs{display:none}
+.pill{position:absolute;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:99px;background:var(--ink);color:#fff;font-size:14px;font-weight:700;line-height:1;padding:6px 9px;white-space:nowrap;box-shadow:0 1px 6px #0006;transition:background .15s}
+.pill:hover{background:#43434a}.pill.on{background:var(--blue);opacity:1!important;z-index:9}
 .pill.dim{font-size:10.5px;font-weight:600;padding:4px 6px;opacity:.62;border-width:1px}.pill.dim:hover{opacity:1}
-.st-card{font-size:15px;line-height:1.45}.st-card h3{margin:0 0 6px;font-size:20px;color:var(--area)}.st-card h4{margin:12px 0 3px;font-size:15px}.st-card p{margin:0 0 5px!important}.st-card .good{color:#0a7a3d}.st-card .bad{color:#c2410c}.st-card ul{margin:0;padding-left:18px}.st-card .src{margin-top:12px!important;font-size:13px;color:var(--sub)}.st-card .src a{padding:0!important}
-.card{display:block;color:var(--ink)!important;text-decoration:none;padding:0!important;font-size:16px;line-height:1.45}
-.card img{display:block;width:100%;height:165px;object-fit:cover;background:#e3e7ea;border-radius:8px;margin-bottom:9px}
-.card b{display:block;font-size:19px}.card u{display:block;margin-top:7px;color:#0a5fd0;font-weight:700}
-#bar,#x{display:none}
 @media(max-width:760px){
-body{display:block;overflow:hidden}
-#map{position:fixed;inset:0;width:100%;height:auto}
-#bar{display:flex;gap:8px;position:fixed;z-index:1000;left:50%;transform:translateX(-50%);bottom:calc(40px + env(safe-area-inset-bottom))}
-#bar button{min-height:44px;padding:0 16px;border:0;border-radius:99px;font-size:15px;font-weight:700;white-space:nowrap;box-shadow:0 2px 10px #0006}
-#bar button[aria-expanded=true]{background:var(--ink);color:#fff}
-aside{display:none;position:fixed;z-index:1100;left:0;right:0;bottom:0;width:auto;max-height:62%;border:0;border-radius:18px 18px 0 0;box-shadow:0 -4px 22px #0005;background:#fff;padding:14px 16px calc(16px + env(safe-area-inset-bottom));overscroll-behavior:contain}
-aside.set,aside.time{display:block}
-aside.set .time,aside.time .set{display:none}
-h1{font-size:19px;margin:0 50px 12px 0;line-height:44px}
-#x{display:block;position:absolute;right:12px;top:14px;width:44px;padding:0;font-size:22px;line-height:1;border:0;background:#eef1f3}
-#list{margin-top:0}.area{font-size:13px;padding:0 6px}.pill{font-size:12px;padding:5px 6px;border-width:1.5px}.mid .bs,.mid .st{display:none}
+#map{bottom:calc(var(--tab) + env(safe-area-inset-bottom))}
+#panel{display:contents}
+#tabs{position:fixed;z-index:1200;left:0;right:0;bottom:0;margin:0;gap:0;padding:0 6px env(safe-area-inset-bottom);border-radius:0;background:#f9f9fbee;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:0 -.5px 0 #0003}
+#tabs [data-t=map]{display:flex}#tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:var(--tab);font-size:12px;border-radius:0}
+#tabs svg{display:block}#tabs button[aria-selected=true]{background:none;box-shadow:none;color:var(--blue)}
+#sheet{position:fixed;z-index:1100;left:0;right:0;bottom:calc(var(--tab) + env(safe-area-inset-bottom));height:56%;display:flex;flex-direction:column;background:var(--bg);border-radius:20px 20px 0 0;box-shadow:0 -4px 24px #0003;transform:translateY(110%);visibility:hidden;transition:transform .34s var(--ease),height .3s var(--ease),visibility 0s .34s}
+#sheet.open{transform:none;visibility:visible;transition:transform .34s var(--ease),height .3s var(--ease)}
+#sheet.full{height:calc(100% - var(--tab) - env(safe-area-inset-bottom) - env(safe-area-inset-top) - 10px)}
+#sheet.drag{transition:none}
+#top{padding:20px 16px 10px;touch-action:none}#top:before{content:"";position:absolute;left:50%;top:7px;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:#c5c5cc}
+#top h1{font-size:23px}#x{right:8px;top:12px}
+.area{font-size:13px;padding:0 6px}.pill{font-size:12px;padding:5px 6px;border-width:1.5px}.mid .bs,.mid .st0{display:none}
 .leaflet-control-zoom{display:none}
+th:nth-last-child(2),td:nth-last-child(2){padding-right:14px}th:first-child,td:first-child{padding-left:12px}
 }
+@media(min-width:761px){#sheet{display:flex;flex-direction:column;flex:1;min-height:0}#x.home{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<aside>
-  <h1>형제 자취 후보 지역 6곳</h1>
-  <button id="x" aria-label="닫기">×</button>
-  <div class="set">
-  <div class="row"><button id="vNear" aria-pressed="true">후보 6곳 보기</button><button id="vAll" aria-pressed="false">노선 전체 보기</button></div>
-  <div class="row"><button id="r700" aria-pressed="true">역에서 700m</button><button id="r1000" aria-pressed="false">역에서 1km</button></div>
-  <div class="row key"><button id="tSub" aria-pressed="true" style="--c:var(--l4)"><i></i>4호선</button><button id="tBus" aria-pressed="true" style="--c:var(--bus)"><i></i>3101번</button></div>
-  <div class="row key"><button id="tRoom" aria-pressed="true" style="--c:#17212b"><i></i>찜한 방 18개 (보증금/월세)</button></div>
-  </div>
-  <div class="time">
-  <div id="list"></div>
-  <p>역에서 열차를 탄 뒤부터 잰 대략 시간입니다. 에리카는 한대앞역 셔틀(기다림 5분, 이동 10분)을, 형은 이수역 7호선 환승(갈아타기 7분, 이동 5분)을 넣었습니다. 고속터미널역에서 성의교정까지는 걸어서 10분쯤 더 걸립니다.</p>
-  <p>3101번은 여섯 곳 중 산본역만 서고, 도로 거리로 계산한 추정치입니다. 성의교정은 서초역에서 내려 병원 셔틀로 가는 시간을 넣었습니다. 버스 기다리는 시간(평일 20~50분 간격)은 빠졌고, 출근길에는 더 걸립니다.</p>
-  <p>보라색 원은 역에서 직선거리로 700m(걸어서 10~15분) 또는 1km(15~20분)입니다. 동네의 행정 경계는 아닙니다.</p>
-  <p>3101번은 원시역에서 강남역으로 가는 방향입니다. 정류장 순서를 도로에 맞춰 그린 선이라 실제 경로와 조금 다를 수 있고, 강남역에서 돌아올 때는 양재역 쪽으로 갑니다.</p>
-  <p>작고 흐린 가격표는 월세와 관리비를 더해 100만 원이 넘는 방입니다. 역의 장점과 단점은 부동산 후기 사이트의 거주 후기를 간추린 것으로, 쓴 사람과 건물에 따라 다를 수 있습니다.</p>
-  <p>방 정보는 2026년 12월 20일 다방 찜 목록 기준입니다. 원룸·투룸·쓰리룸은 다방이 대략적인 위치만 공개해서 실제 집과 조금 떨어져 있을 수 있습니다.</p>
-  <p id="base"></p>
-  </div>
-</aside>
-<div id="bar"><button id="bTime" aria-expanded="false">역별 통학시간</button><button id="bSet" aria-expanded="false">지도 설정</button></div>
 <div id="map"></div>
+<div id="panel">
+<div id="tabs" role="tablist" aria-label="화면"><button role="tab" data-t="map" aria-selected="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 3.5 7.3v12L9 17l6 2.3 5.500-2.3V5L15 7.300zM9 5v12M15 7.300v12"/></svg>지도</button><button role="tab" data-t="st" aria-selected="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3.500" width="12" height="13.500" rx="3"/><path d="M6 11h12M9.500 14h.01M14.500 14h.01M8.500 17 7 20.500M15.500 17l1.500 3.500"/></svg>역 정보</button><button role="tab" data-t="cmp" aria-selected="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="4.500" width="17" height="15" rx="3"/><path d="M3.500 9.500h17M10 9.500v10"/></svg>방 비교</button><button role="tab" data-t="set" aria-selected="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.500h9M17.500 7.500H20M4 16.500h2.500M11 16.500h9"/><circle cx="15.300" cy="7.500" r="2.200"/><circle cx="8.800" cy="16.500" r="2.200"/></svg>설정</button></div>
+<section id="sheet" aria-live="off">
+<div id="top"><h1></h1><p></p><button id="x" aria-label="닫기"><i><svg width="13" height="13" viewBox="0 0 13 13" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><path d="M2 2l9 9M11 2l-9 9"/></svg></i></button></div>
+<div id="body"></div>
+</section>
+</div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const G={"sub":[[37.52262,126.97361],[37.52006,126.98177],[37.5198,126.98242],[37.51959,126.98277],[37.5194,126.98292],[37.51888,126.98318],[37.51839,126.98326],[37.5165,126.98324],[37.51581,126.98319],[37.50662,126.98076],[37.50514,126.9803],[37.50451,126.98017],[37.50404,126.98016],[37.50332,126.98027],[37.50296,126.98038],[37.50212,126.98083],[37.50139,126.98146],[37.50065,126.98239],[37.50043,126.98258],[37.49979,126.98302],[37.49906,126.98325],[37.49828,126.98316],[37.49661,126.98258],[37.4962,126.98251],[37.49087,126.98262],[37.48988,126.98259],[37.48816,126.98229],[37.48703,126.9822],[37.48183,126.98186],[37.47626,126.98158],[37.47562,126.98159],[37.47526,126.98164],[37.474,126.98197],[37.47181,126.98306],[37.47107,126.98349],[37.46998,126.98428],[37.46954,126.98473],[37.46855,126.98597],[37.46799,126.98657],[37.4667,126.98765],[37.46613,126.98795],[37.46397,126.98892],[37.46151,126.9899],[37.46049,126.99041],[37.45885,126.99164],[37.45796,126.99245],[37.45725,126.99336],[37.45489,126.9975],[37.45215,127.00172],[37.45154,127.00247],[37.45074,127.00306],[37.44452,127.00756],[37.44383,127.00791],[37.43915,127.00853],[37.43868,127.00851],[37.43794,127.00825],[37.43677,127.00724],[37.43509,127.00618],[37.43428,127.00563],[37.43393,127.00523],[37.43359,127.00468],[37.43331,127.00393],[37.43324,127.00355],[37.4332,127.00288],[37.43318,126.99801],[37.43311,126.99716],[37.43303,126.99684],[37.43262,126.99568],[37.43221,126.99513],[37.42716,126.99062],[37.42643,126.98975],[37.42405,126.98717],[37.42277,126.98569],[37.42176,126.98463],[37.41994,126.98308],[37.41728,126.9814],[37.41675,126.98112],[37.41418,126.98006],[37.40711,126.97839],[37.40318,126.97725],[37.40252,126.97711],[37.40136,126.97699],[37.4002,126.97683],[37.39963,126.97658],[37.39893,126.97607],[37.39858,126.97569],[37.39798,126.97483],[37.39776,126.97438],[37.39594,126.96882],[37.39427,126.96389],[37.38989,126.95092],[37.38897,126.94821],[37.38879,126.94787],[37.38466,126.94251],[37.38369,126.94078],[37.38314,126.93999],[37.38292,126.93979],[37.38221,126.93941],[37.38176,126.93926],[37.38082,126.93906],[37.38005,126.93911],[37.37971,126.93922],[37.3792,126.93946],[37.37794,126.9405],[37.37655,126.94151],[37.37539,126.94221],[37.37485,126.9425],[37.37369,126.94296],[37.37159,126.94395],[37.36917,126.9451],[37.36798,126.94616],[37.36743,126.94648],[37.36701,126.94661],[37.3664,126.94663],[37.36595,126.94652],[37.36536,126.94621],[37.36502,126.9459],[37.36459,126.94531],[37.35924,126.93533],[37.35861,126.93437],[37.35861,126.93437],[37.35572,126.92882],[37.35498,126.9278],[37.35455,126.92737],[37.3539,126.92686],[37.35302,126.9264],[37.34982,126.9254],[37.34596,126.92418],[37.34399,126.9237],[37.33616,126.92239],[37.33496,126.92212],[37.33453,126.92196],[37.33359,126.9215],[37.33282,126.92097],[37.32722,126.91629],[37.31167,126.90323],[37.31039,126.90216],[37.30835,126.90026],[37.30763,126.89918],[37.30705,126.898],[37.30669,126.89699],[37.30359,126.88565],[37.30311,126.8837],[37.30288,126.88188],[37.30239,126.87266],[37.3024,126.87192],[37.30287,126.86567],[37.30306,126.86314],[37.3032,126.86212],[37.30347,126.86096],[37.30387,126.85997],[37.3041,126.85957],[37.30492,126.85838],[37.31045,126.85289],[37.31356,126.8498],[37.31403,126.84927],[37.31428,126.84895],[37.31477,126.84816],[37.31518,126.84723],[37.31546,126.84626],[37.31563,126.8453],[37.31568,126.8448],[37.31606,126.83746],[37.3169,126.82209],[37.31729,126.8148],[37.31737,126.81418],[37.31764,126.81291],[37.31808,126.81162],[37.32116,126.8049],[37.32253,126.80191],[37.32301,126.80055],[37.32319,126.79976],[37.32377,126.79666],[37.32398,126.79578],[37.32439,126.79465],[37.32741,126.78796],[37.33253,126.7766],[37.3381,126.76619],[37.34035,126.76185],[37.34078,126.76115],[37.34125,126.76055],[37.34202,126.75981],[37.34268,126.75933],[37.3457,126.75736],[37.34679,126.75659],[37.34747,126.75589],[37.34805,126.75505],[37.34851,126.75411],[37.34877,126.75335],[37.35205,126.74199],[37.35262,126.74004],[37.3528,126.73959],[37.35308,126.73898],[37.35348,126.73838],[37.35403,126.73776],[37.35451,126.73735],[37.35523,126.73693],[37.35582,126.73671],[37.35668,126.73659],[37.35742,126.73665],[37.35785,126.73674],[37.35958,126.73745],[37.36061,126.73777],[37.3628,126.73872]],"sts":[["이촌",37.52262,126.97361],["동작",37.50212,126.98083],["총신대입구",37.48703,126.9822],["사당",37.47626,126.98158],["남태령",37.46397,126.98892],["선바위",37.45074,127.00306],["경마공원",37.44383,127.00791],["대공원",37.43509,127.00618],["과천",37.43303,126.99684],["정부과천청사",37.42643,126.98975],["인덕원",37.40136,126.97699],["평촌",37.39427,126.96389],["범계",37.38989,126.95092],["금정",37.37159,126.94395],["산본",37.35861,126.93437],["수리산",37.34982,126.9254],["대야미",37.32722,126.91629],["반월",37.31167,126.90323],["상록수",37.30287,126.86567],["한대앞",37.31045,126.85289],["중앙",37.31606,126.83746],["고잔",37.3169,126.82209],["초지",37.32116,126.8049],["안산",37.32741,126.78796],["신길온천",37.3381,126.76619],["정왕",37.35205,126.74199],["오이도",37.3628,126.73872]],"bus":[[37.302534,126.786852],[37.311462,126.79084],[37.312156,126.792079],[37.313074,126.79576],[37.315689,126.806305],[37.316131,126.807033],[37.318037,126.808381],[37.316294,126.811852],[37.314923,126.81265],[37.314415,126.812611],[37.312718,126.811931],[37.311489,126.810279],[37.31106,126.810068],[37.310861,126.809989],[37.308777,126.809156],[37.308765,126.809396],[37.308501,126.814574],[37.308214,126.820181],[37.30796,126.825039],[37.3077,126.829815],[37.307627,126.831167],[37.307445,126.834507],[37.307237,126.838327],[37.307063,126.841541],[37.306958,126.843567],[37.305304,126.843437],[37.304264,126.843331],[37.303741,126.843329],[37.303548,126.843401],[37.303487,126.841349],[37.303442,126.841031],[37.30319,126.840318],[37.303128,126.839934],[37.303122,126.83886],[37.303122,126.835871],[37.301776,126.836743],[37.300853,126.837345],[37.300198,126.837783],[37.300844,126.839422],[37.301122,126.840075],[37.301888,126.841931],[37.30231,126.843027],[37.30232,126.843317],[37.303439,126.843392],[37.303422,126.843892],[37.303332,126.84699],[37.303262,126.849941],[37.303197,126.85205],[37.303134,126.854025],[37.303067,126.854341],[37.302856,126.854813],[37.302168,126.855754],[37.301939,126.856273],[37.301891,126.856818],[37.301717,126.861932],[37.301694,126.865149],[37.301348,126.873],[37.302817,126.874599],[37.302418,126.875682],[37.302337,126.876401],[37.30223,126.884045],[37.30197,126.885209],[37.301514,126.886158],[37.300121,126.887816],[37.299526,126.889063],[37.299384,126.88993],[37.299573,126.891592],[37.300843,126.895838],[37.300801,126.896495],[37.300491,126.897446],[37.30204,126.898415],[37.302855,126.903312],[37.303355,126.904825],[37.304151,126.90565],[37.308882,126.906907],[37.311897,126.908355],[37.315366,126.909034],[37.316619,126.910642],[37.317332,126.912568],[37.318972,126.913362],[37.319871,126.914496],[37.320479,126.91611],[37.325781,126.919089],[37.329954,126.921922],[37.331316,126.923503],[37.334935,126.933362],[37.335531,126.934525],[37.336476,126.935786],[37.337261,126.936467],[37.338106,126.937012],[37.338929,126.937389],[37.340468,126.937846],[37.341694,126.938255],[37.34235,126.938684],[37.343825,126.939814],[37.344724,126.940478],[37.345391,126.941119],[37.346154,126.942082],[37.347031,126.942923],[37.348381,126.943951],[37.348938,126.944202],[37.349977,126.944476],[37.351065,126.944696],[37.352193,126.944934],[37.352563,126.945179],[37.35298,126.94569],[37.353266,126.946045],[37.353526,126.946251],[37.353984,126.946533],[37.354488,126.946689],[37.355229,126.946817],[37.35543,126.944876],[37.355579,126.944284],[37.35571,126.94304],[37.356199,126.938413],[37.356186,126.937871],[37.356294,126.937283],[37.356498,126.936759],[37.356963,126.936108],[37.357712,126.935488],[37.358442,126.934898],[37.360126,126.933535],[37.361506,126.932369],[37.362463,126.931539],[37.364393,126.929868],[37.365427,126.929059],[37.365965,126.928559],[37.366471,126.92823],[37.367115,126.927671],[37.367498,126.927323],[37.368612,126.926632],[37.369146,126.926324],[37.369552,126.926262],[37.369942,126.926368],[37.371682,126.92707],[37.372173,126.927245],[37.37568,126.927836],[37.376208,126.928093],[37.376584,126.928458],[37.376839,126.928973],[37.376942,126.929466],[37.376916,126.929917],[37.376788,126.930346],[37.376566,126.930732],[37.375486,126.932205],[37.375173,126.93272],[37.375038,126.933158],[37.375056,126.93363],[37.375198,126.93391],[37.375928,126.934638],[37.376221,126.935146],[37.376629,126.936658],[37.377153,126.938308],[37.379059,126.94219],[37.379371,126.943153],[37.379531,126.944423],[37.379444,126.945674],[37.379053,126.947113],[37.377864,126.950385],[37.377607,126.951476],[37.377574,126.953149],[37.377776,126.954096],[37.378073,126.954978],[37.381274,126.962674],[37.381564,126.96344],[37.381817,126.9646],[37.381855,126.965867],[37.38174,126.966847],[37.379971,126.972257],[37.379584,126.973737],[37.379401,126.974964],[37.379352,126.976563],[37.379521,126.978046],[37.380031,126.979963],[37.382751,126.987089],[37.384717,126.992306],[37.38562,126.995122],[37.385744,126.9966],[37.385547,126.998273],[37.385311,126.999804],[37.385439,127.000641],[37.385755,127.001135],[37.386266,127.001489],[37.388526,127.002225],[37.390236,127.002687],[37.393605,127.003947],[37.395162,127.004363],[37.396164,127.00442],[37.396952,127.004351],[37.398348,127.003906],[37.399318,127.003499],[37.400692,127.00262],[37.402422,127.00124],[37.406843,126.99707],[37.408423,126.995427],[37.410672,126.993492],[37.412018,126.992721],[37.413335,126.992265],[37.414662,126.992162],[37.416208,126.992466],[37.418106,126.99344],[37.425376,126.999408],[37.427087,127.000416],[37.433024,127.002884],[37.433909,127.002771],[37.43751,127.000878],[37.439011,127.000896],[37.448658,127.006034],[37.450533,127.00844],[37.454705,127.019337],[37.457324,127.021196],[37.459589,127.020643],[37.475596,127.012794],[37.480667,127.013085],[37.485688,127.010719],[37.491853,127.007724],[37.492154,127.008705],[37.497866,127.027531],[37.49567,127.028588]],"stops":[["원시역",37.302534,126.786852],["한양대정문 (ERICA)",37.300802,126.837217],["상록수역앞",37.301715,126.865147],["대야미삼거리",37.325781,126.919089],["군포역",37.35298,126.94569],["군포시청·산본역",37.360126,126.933535],["군포문화예술회관",37.367163,126.927745],["태을초등학교",37.371647,126.927203],["서초아트자이아파트",37.485744,127.010892],["서초역 1번출구",37.492062,127.008753],["교대역",37.49394,127.0146],["강남역 우리은행",37.495642,127.028494]]};
 const AREAS=[["인덕원", 37.40136, 126.97699, 9, 8, false, 41, 26, 31, 19], ["평촌", 37.39427, 126.96389, 8, 9, false, 39, 24, 34, 22], ["범계", 37.38989, 126.95092, 7, 10, false, 37, 22, 36, 24], ["금정", 37.37159, 126.94395, 6, 11, false, 33, 18, 39, 27], ["산본", 37.35861, 126.93437, 5, 12, true, 29, 14, 44, 32], ["수리산", 37.34982, 126.9254, 4, 13, false, 27, 12, 46, 34]];
 const ROOMS=[["6b2629baefdf7a06484896f4","아파트","주공1단지",2500,105,"10층",72.87,22,37.358247,126.937188,"a3e49165-98a9-4ae3-bba2-2b25a16d9084"],["6b24fe829bf6890720e68ce0","아파트","목련2단지",2000,110,"6층",46.27,10,37.388594,126.953629,"a0cc3f81-0e4c-45b7-a205-8f9d0e90394c"],["6b1772c240f0c65a8266caf6","아파트","은하수,샛별5,6단지",1000,75,"중층",38.79,11,37.394087,126.949525,"GBM11r6o4meqeNVVA8-cx"],["6b18dce5b5cee16f037928c3","아파트","가야주공5단지1차",2000,80,"중층",57.4,19,37.351627,126.92455,"c4b9e4e0-6818-4b4b-99cf-583db0a47ddd"],["6b18dc4383f1e36f198a192d","아파트","주공2-1단지",2000,75,"2층",50.86,19,37.356419,126.934637,"9b9ad2a9-ebbe-4cbb-a89f-a921b8a5caab"],["6b26287d886e7a04033a0fbe","아파트","주공2-1단지",2000,80,"6층",50.86,18,37.356419,126.934637,"e6840195-fda7-43de-874b-a4748a47e005"],["6b1a0bff87dd681983743bfc","원룸","",2000,100,"4층",33.05,5,37.361795,126.936339,"DBp0zJsz8LVwp8IVoRJ3B"],["6b260c29bbd3872e4fd6fd3e","원룸","",2000,65,"3층",25.69,5,37.361795,126.936339,"Dcfj1q8zR_n-jzvkQsEYq"],["6b20c94b91326c7ddfe27af8","원룸","",2000,65,"3층",33.05,5,37.361795,126.936339,"k3JGCelH6JhUc3GqcJjwY"],["6b100147992d905e72807398","원룸","",2000,100,"4층",33.05,5,37.361795,126.936339,"WZXruocSdcme7kj0QASx2"],["6b1124b7e8b0d4380b40d6aa","쓰리룸","",2000,70,"3층",56.19,0,37.373089,126.941957,"55a2e44f-a4cb-41a7-b385-7dc259a4865b"],["6b24fdee96bbe90452b47618","투룸","",1000,70,"3층",47.0,0,37.369232,126.943786,"45921e16-66be-4d22-8e23-257d70236637"],["6b1cfc44517389332f160403","쓰리룸","",2000,70,"3층",59.0,0,37.373089,126.941957,"zXHOUxdbzuAmorZe5fLP3"],["6b1cecf7970e5603b62d3a82","투룸","",2000,40,"3층",30.0,0,37.370216,126.94125,"Cai8aRHOTsbow7HwFrahO"],["6b1cf3fe63a4711a914290cd","쓰리룸","",1000,50,"1층",44.3,0,37.372012,126.938651,"gtIGlBsZXIWixdZC9-_Yp"],["6afeaea37a0e932adb13c37d","쓰리룸","",1000,50,"1층",44.3,0,37.372012,126.938651,"2nKueBhdl5htoTy82HQPC"],["6b1ce6fd8690e8015e461ed3","투룸","",2000,80,"2층",35.0,5,37.369167,126.938855,"wr6DvBvqKBq_HqswgvEb3"],["6b17342706de4a1536e40975","투룸","",2000,80,"1층",39.66,3,37.401446,126.97432,"4crxvNlsnLC2dz5l_uU2F"]];
-const LIFE={"인덕원": [["역과 버스 정류장이 가까워 이동이 편함", "마트·병원·카페·식당이 걸어서 5분 안팎"], ["역 주변에 나이트·술집이 많다는 후기", "빌라는 주차가 어렵고 골목이 좁음", "오래된 건물이 많아 방음·단열이 약함"], [["호갱노노", "https://hogangnono.com/community/apts/apts-2157553"], ["자리톡", "https://tenant.zaritalk.com/real-residence-review/residence/building/127246"], ["집품", "https://zippoom.com/review/g2viB_F-RPSLOG2aE0bdjO"]]], "평촌": [["동네가 전반적으로 조용함", "중앙공원·이마트·한림대병원·학원가가 가까움", "단지 관리가 잘된다는 평"], ["주차 자리가 부족함", "아파트가 오래돼 엘리베이터 고장 등 노후 불편"], [["당근 초원3단지", "https://realty.daangn.com/complexes/15075457/topics/transportation"], ["당근 초원5단지", "https://realty.daangn.com/complexes/15075447/reviews/449023"], ["당근 더샵센트럴시티", "https://realty.daangn.com/complexes/15075746/reviews/472545"]]], "범계": [["백화점·로데오거리·병원이 바로 앞이라 생활이 가장 편하다는 평", "중앙공원이 가까워 산책하기 좋음"], ["주차난이 가장 많이 꼽힘 (목련3단지 세대당 0.3대)", "오래된 아파트라 녹물·층간소음·추위", "공원 축제 때 소음"], [["당근 목련3단지", "https://realty.daangn.com/complexes/15073212/reviews/268852"], ["당근 은하수", "https://realty.daangn.com/complexes/15079872"], ["집품 목련3단지", "https://zippoom.com/%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%EC%95%88%EC%96%91%EC%8B%9C-%EB%8F%99%EC%95%88%EA%B5%AC-%ED%98%B8%EA%B3%84%EB%8F%99-%EB%AA%A9%EB%A0%A8%EB%A7%88%EC%9D%84%EC%9A%B0%EC%84%B13%EB%8B%A8%EC%A7%80/sy6apq"]]], "금정": [["1·4호선을 모두 탈 수 있어 교통이 좋음", "산본시장·먹자골목이 가까워 장보기와 외식이 쉬움", "빌라 시세가 싼 편이라는 평"], ["역 앞은 열차 소리와 밤 술집 소음", "빌라 골목은 주차가 매우 어려움", "일부 골목은 어둡고 인적이 드물다는 후기", "오래된 빌라의 습기·곰팡이"], [["당근 힐스테이트", "https://realty.daangn.com/complexes/14649803/reviews/193145"], ["집품 산본동 빌라", "https://zippoom.com/%EC%A7%80%EC%97%AD%EB%B3%84-%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%EA%B5%B0%ED%8F%AC%EC%8B%9C-%EC%82%B0%EB%B3%B8%EB%8F%99/%EB%B9%8C%EB%9D%BC"], ["집품 금정동 빌라", "https://zippoom.com/region/6m9D2YO-T9tgIqB_kR7V9g/house"]]], "산본": [["중심상가·이마트·병원·영화관이 모여 있음", "공원이 가깝고 치안이 좋다는 응답이 많음"], ["중심상가 쪽은 밤·주말에 시끄러움", "이중주차가 흔할 만큼 주차가 부족함", "구축 아파트라 겨울에 춥고 층간소음이 있음"], [["자리톡", "https://tenant.zaritalk.com/real-residence-review/residence/building/13023"], ["당근 주공2-1", "https://realty.daangn.com/complexes/20827179"], ["당근 주공11", "https://realty.daangn.com/complexes/14651501/topics/transportation"]]], "수리산": [["역이 바로 앞인 단지가 있고 조용함", "수리산·철쭉공원이 가까워 공기와 산책로가 좋음"], ["상가가 적어 산본 중심상가까지 걸어서 10~15분", "주차난과 층간소음", "겨울 난방비가 많이 나왔다는 후기"], [["당근 가야5단지", "https://realty.daangn.com/complexes/14651412/topics/transportation"], ["집품 가야5단지", "https://zippoom.com/%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%EA%B5%B0%ED%8F%AC%EC%8B%9C-%EC%82%B0%EB%B3%B8%EB%8F%99-%EA%B0%80%EC%95%BC%EC%A3%BC%EA%B3%B55%EB%8B%A8%EC%A7%801%EC%B0%A8/qh8shb"], ["아파트위키", "https://apt.wiki/wiki/%EA%B0%80%EC%95%BC%EC%A3%BC%EA%B3%B55%EB%8B%A8%EC%A7%801%EC%B0%A8"]]]};
+const LIFE={"인덕원": [[["교통", "역이 아주 가깝고 카페와 먹거리가 많아 혼자 살기 편했음", "당근 안양K타운", "https://realty.daangn.com/complexes/15078275/reviews"], ["교통", "큰길에 강남·양재·고속터미널로 가는 버스가 많아 지하철 없이도 다님", "집품 평촌동 아파트", "https://zippoom.com/%EC%A7%80%EC%97%AD%EB%B3%84-%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%EC%95%88%EC%96%91%EC%8B%9C-%EB%8F%99%EC%95%88%EA%B5%AC-%ED%8F%89%EC%B4%8C%EB%8F%99/%EC%95%84%ED%8C%8C%ED%8A%B8/%ED%9B%84%EA%B8%B0"], ["상권", "마트·병원·식당이 걸어서 5분 안팎", "호갱노노", "https://hogangnono.com/community/apts/apts-2157553"]], [["소음", "근처 노래방 소리가 방 안까지 들림", "당근 안양K타운", "https://realty.daangn.com/complexes/15078275/reviews"], ["분위기", "노래방·마사지 간판이 많아 아이 키우기는 망설여짐", "블라인드", "https://www.teamblind.com/kr/post/%EC%9D%B8%EB%8D%95%EC%9B%90-%EC%A7%A7%EA%B2%8C-%EC%A7%88%EB%AC%B8-%EB%B0%9B%EB%8A%94%EB%8B%A4-ptrno4nv"], ["집 상태", "오래된 아파트에서 녹물과 하수구 냄새로 고생함", "당근 한미", "https://realty.daangn.com/complexes/15078151/reviews"], ["주차", "빌라 쪽은 골목이 좁고 주차가 어려움", "자리톡", "https://tenant.zaritalk.com/real-residence-review/residence/building/127246"]], "같은 동네도 건물 나이에 따라 평이 크게 갈립니다. 새 오피스텔은 “또 살고 싶다”, 40년 된 아파트는 “별로”였습니다."], "평촌": [[["생활", "공원·마트·학교·상가가 모두 가까움", "당근 힐스테이트평촌역", "https://realty.daangn.com/complexes/15076565/reviews/438869"], ["교통", "평촌역이 가깝고 범계역도 걸어서 15분쯤", "당근 평촌자이엘라", "https://realty.daangn.com/complexes/15078637/reviews"], ["생활", "원룸치고 넓고 필요한 것이 주변에 다 있음", "당근 동양트레벨파크", "https://realty.daangn.com/complexes/15079069/reviews"], ["분위기", "평지이고 조용하다는 빌라 후기", "집품 평촌동 빌라", "https://zippoom.com/%EC%A7%80%EC%97%AD%EB%B3%84-%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%EC%95%88%EC%96%91%EC%8B%9C-%EB%8F%99%EC%95%88%EA%B5%AC-%ED%8F%89%EC%B4%8C%EB%8F%99/%EB%B9%8C%EB%9D%BC/%ED%9B%84%EA%B8%B0"]], [["주차", "아파트 단지는 밤 주차가 어렵다는 말이 반복됨", "집품 평촌동 빌라", "https://zippoom.com/%EC%A7%80%EC%97%AD%EB%B3%84-%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%EC%95%88%EC%96%91%EC%8B%9C-%EB%8F%99%EC%95%88%EA%B5%AC-%ED%8F%89%EC%B4%8C%EB%8F%99/%EB%B9%8C%EB%9D%BC/%ED%9B%84%EA%B8%B0"], ["밤길", "일부 빌라 골목은 밤에 어둡고 무서움", "집품 평촌동 빌라", "https://zippoom.com/%EC%A7%80%EC%97%AD%EB%B3%84-%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%EC%95%88%EC%96%91%EC%8B%9C-%EB%8F%99%EC%95%88%EA%B5%AC-%ED%8F%89%EC%B4%8C%EB%8F%99/%EB%B9%8C%EB%9D%BC/%ED%9B%84%EA%B8%B0"], ["집 상태", "빌라는 결로·벌레, 겨울 추위를 겪은 사람이 있음", "집품 평촌동 빌라", "https://zippoom.com/%EC%A7%80%EC%97%AD%EB%B3%84-%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%EC%95%88%EC%96%91%EC%8B%9C-%EB%8F%99%EC%95%88%EA%B5%AC-%ED%8F%89%EC%B4%8C%EB%8F%99/%EB%B9%8C%EB%9D%BC/%ED%9B%84%EA%B8%B0"], ["소음", "오피스텔은 출퇴근 때 승강기가 붐비고 층간소음이 있음", "당근 평촌자이엘라", "https://realty.daangn.com/complexes/15078637/reviews"]], "주차 평이 갈립니다. 오피스텔은 “여유롭다”는 사람도 있지만 오래된 아파트는 부족하다는 말이 많습니다."], "범계": [[["상권", "백화점·로데오거리·중앙공원이 가까워 위치는 최고라는 평", "당근 목련3단지", "https://realty.daangn.com/complexes/15073212/reviews/268852"], ["분위기", "번화가와 가깝지만 길 하나 건너면 조용함", "당근 목련3단지", "https://realty.daangn.com/complexes/15073212/reviews/268852"], ["생활", "웬만한 시설을 모두 걸어서 이용함", "당근 평촌아크로타워", "https://realty.daangn.com/complexes/15079081/reviews/98847"]], [["주차", "거의 모든 후기에서 가장 큰 불만", "당근 목련3단지", "https://realty.daangn.com/complexes/15073212/reviews/268852"], ["집 상태", "녹물 때문에 필터를 쓰거나 이사한 사람이 있음", "당근 목련3단지", "https://realty.daangn.com/complexes/15073212/reviews/268852"], ["집 상태", "복도식 구축의 결로·환기·벌레 문제", "당근 목련3단지", "https://realty.daangn.com/complexes/15073212/reviews/268852"], ["소음", "공원에서 축제가 열리면 시끄러움", "당근 은하수", "https://realty.daangn.com/complexes/15079872"], ["비용", "고층 오피스텔은 여름에 덥고 관리비가 비싼 편", "당근 평촌아크로타워", "https://realty.daangn.com/complexes/15079081/reviews/98847"]], "동네는 만족, 건물은 불만이라는 후기가 많습니다. 방을 볼 때 녹물과 결로를 꼭 확인하세요."], "금정": [[["교통", "1·4호선이 바로 앞이고 회사 통근버스도 많이 섬", "집품 산본동 아파트", "https://zippoom.com/%EC%A7%80%EC%97%AD%EB%B3%84-%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%EA%B5%B0%ED%8F%AC%EC%8B%9C-%EC%82%B0%EB%B3%B8%EB%8F%99/%EC%95%84%ED%8C%8C%ED%8A%B8/%ED%9B%84%EA%B8%B0"], ["상권", "AK플라자가 붙어 있어 위치가 정말 좋음", "당근 힐스테이트금정역", "https://realty.daangn.com/complexes/14649803/reviews/305623"], ["비용", "다른 곳보다 싸서 자금이 적을 때 살기 좋음", "집품 군포 오피스텔", "https://zippoom.com/%EC%A7%80%EC%97%AD%EB%B3%84-%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%EA%B5%B0%ED%8F%AC%EC%8B%9C/%EC%98%A4%ED%94%BC%EC%8A%A4%ED%85%94/%ED%9B%84%EA%B8%B0"], ["교통", "빌라 쪽도 버스로 금정역·산본역까지 10분쯤", "집품 산본동 빌라", "https://zippoom.com/%EC%A7%80%EC%97%AD%EB%B3%84-%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%EA%B5%B0%ED%8F%AC%EC%8B%9C-%EC%82%B0%EB%B3%B8%EB%8F%99/%EB%B9%8C%EB%9D%BC/%ED%9B%84%EA%B8%B0"]], [["주차", "빌라가 모인 주택가는 주차가 많이 어려움", "집품 산본동 빌라", "https://zippoom.com/%EC%A7%80%EC%97%AD%EB%B3%84-%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%EA%B5%B0%ED%8F%AC%EC%8B%9C-%EC%82%B0%EB%B3%B8%EB%8F%99/%EB%B9%8C%EB%9D%BC/%ED%9B%84%EA%B8%B0"], ["밤길", "일부 골목은 어둡고 인적이 드묾", "집품 금정동 빌라", "https://zippoom.com/region/6m9D2YO-T9tgIqB_kR7V9g/house"], ["집 상태", "오래된 아파트에서 녹물이 나오고 승강기가 없음", "집품 산본동 아파트", "https://zippoom.com/%EC%A7%80%EC%97%AD%EB%B3%84-%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%EA%B5%B0%ED%8F%AC%EC%8B%9C-%EC%82%B0%EB%B3%B8%EB%8F%99/%EC%95%84%ED%8C%8C%ED%8A%B8/%ED%9B%84%EA%B8%B0"], ["소음", "역 앞은 열차 소리를 걱정하는 글이 있음", "당근 힐스테이트금정역", "https://realty.daangn.com/complexes/14649803/reviews/305623"], ["교통", "출근길에는 버스가 붐비고 길이 막힘", "집품 산본동 빌라", "https://zippoom.com/%EC%A7%80%EC%97%AD%EB%B3%84-%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%EA%B5%B0%ED%8F%AC%EC%8B%9C-%EC%82%B0%EB%B3%B8%EB%8F%99/%EB%B9%8C%EB%9D%BC/%ED%9B%84%EA%B8%B0"]], "역 앞 새 아파트와 안쪽 빌라의 평이 많이 다릅니다. 찜한 방은 빌라 쪽이니 밤에 한번 걸어보는 편이 좋습니다."], "산본": [[["상권", "역·이마트·시장·시청·병원을 모두 걸어서 다님", "당근 주공11단지", "https://realty.daangn.com/complexes/14651501/reviews/213363"], ["생활", "2006년부터 사는데 주차 말고는 불편이 없음", "당근 주공1단지", "https://realty.daangn.com/complexes/14649457/reviews/21245"], ["생활", "지하철과 편의시설이 가까워 둘이 살기 좋음", "당근 주공2-1단지", "https://realty.daangn.com/complexes/20827179/reviews/364961"], ["자연", "수리산 덕분에 아침 공기가 상쾌함", "리치고 주공11단지", "https://m.richgo.ai/realty/community/%EC%82%B0%EB%B3%B8-631c192d7ce3/%EC%82%B0%EB%B3%B8%EC%A3%BC%EA%B3%B511%EB%8B%A8%EC%A7%80-%EC%A3%BC%EC%B0%A8%EB%9E%91-%EC%82%B4%EA%B8%B0-%EC%96%B4%EB%96%A4%EA%B0%80%EC%9A%94-51755"], ["치안", "치안이 좋다고 답한 사람이 많음", "자리톡", "https://tenant.zaritalk.com/real-residence-review/residence/building/13023"]], [["주차", "세대당 0.3~0.5대라 밤에는 이중주차가 흔함", "리치고 주공11단지", "https://m.richgo.ai/realty/community/%EC%82%B0%EB%B3%B8-631c192d7ce3/%EC%82%B0%EB%B3%B8%EC%A3%BC%EA%B3%B511%EB%8B%A8%EC%A7%80-%EC%A3%BC%EC%B0%A8%EB%9E%91-%EC%82%B4%EA%B8%B0-%EC%96%B4%EB%96%A4%EA%B0%80%EC%9A%94-51755"], ["집 상태", "복도식이라 겨울에 춥고 난방비가 많이 나올 수 있음", "당근 주공11단지", "https://realty.daangn.com/complexes/14651501/reviews/213363"], ["소음", "방음과 층간소음이 아쉬움", "당근 율곡3단지", "https://realty.daangn.com/complexes/14649447/reviews/315182"], ["집 상태", "단열과 환기가 아쉬움", "당근 주공1단지", "https://realty.daangn.com/complexes/14649457/reviews/21245"], ["소음", "중심상가 쪽은 밤과 주말에 시끄러움", "자리톡", "https://tenant.zaritalk.com/real-residence-review/residence/building/13023"]], "난방 평이 갈립니다. 같은 주공11단지에서도 “집이 따뜻하다”와 “춥다”가 함께 나옵니다. 층과 방향에 따라 다를 수 있습니다."], "수리산": [[["교통", "역까지 걸어서 5분 안쪽, 산본역도 15분이면 감", "당근 가야5단지", "https://realty.daangn.com/complexes/14651412/reviews/122194"], ["교통", "서울에서 오는 버스 막차가 늦게까지 있음", "당근 가야5단지", "https://realty.daangn.com/complexes/14651412/reviews/122194"], ["자연", "철쭉공원과 수리산이 바로 옆", "당근 가야5단지", "https://realty.daangn.com/complexes/14651412/reviews/122194"], ["분위기", "조용하다는 평이 많음", "집품 가야5단지", "https://zippoom.com/%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%EA%B5%B0%ED%8F%AC%EC%8B%9C-%EC%82%B0%EB%B3%B8%EB%8F%99-%EA%B0%80%EC%95%BC%EC%A3%BC%EA%B3%B55%EB%8B%A8%EC%A7%801%EC%B0%A8/qh8shb"]], [["주차", "저녁에 들어오면 대부분 이중주차", "당근 가야5단지", "https://realty.daangn.com/complexes/14651412/reviews/122194"], ["집 상태", "복도식이라 실제 면적이 좁은 편", "당근 가야5단지", "https://realty.daangn.com/complexes/14651412/reviews/122194"], ["상권", "가게가 적어 산본 중심상가까지 10~15분 걸어감", "집품 가야5단지", "https://zippoom.com/%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%EA%B5%B0%ED%8F%AC%EC%8B%9C-%EC%82%B0%EB%B3%B8%EB%8F%99-%EA%B0%80%EC%95%BC%EC%A3%BC%EA%B3%B55%EB%8B%A8%EC%A7%801%EC%B0%A8/qh8shb"], ["소음", "층간소음이 있음", "집품 가야5단지", "https://zippoom.com/%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%EA%B5%B0%ED%8F%AC%EC%8B%9C-%EC%82%B0%EB%B3%B8%EB%8F%99-%EA%B0%80%EC%95%BC%EC%A3%BC%EA%B3%B55%EB%8B%A8%EC%A7%801%EC%B0%A8/qh8shb"], ["비용", "겨울 난방비가 많이 나왔다는 후기", "아파트위키", "https://apt.wiki/wiki/%EA%B0%80%EC%95%BC%EC%A3%BC%EA%B3%B55%EB%8B%A8%EC%A7%801%EC%B0%A8"]], "후기가 가야5단지에 몰려 있습니다. 찜한 방도 이 단지라 그대로 참고하기 좋습니다."]};
+const CM={"37.358247,126.937188": [[44, 20, 13.5, 1750, "산본역 4호선 → 상록수역 → 10-1번 버스", ""], [51, 8, 24.6, 3200, "3101번 버스 → 서초동에서 5413·405번 버스", "지하철로 가면 58분 (1,850원)"]], "37.388594,126.953629": [[51, 19, 18.3, 1850, "범계역 4호선 → 상록수역 → 10-1번 버스", ""], [49, 20, 18.7, 1750, "범계역 4호선 → 이수역 7호선 → 고속터미널역", ""]], "37.394087,126.949525": [[54, 22, 18.5, 1850, "범계역 4호선 → 상록수역 → 10-1번 버스", ""], [51, 19, 18.9, 1850, "동안구청 버스 → 범계역 4호선 → 이수역 7호선 → 고속터미널역", "버스를 안 타고 역까지 걸으면 52분"]], "37.351627,126.92455": [[38, 16, 12.1, 1750, "수리산역 4호선 → 상록수역 → 10-1번 버스", ""], [56, 17, 24.5, 1850, "수리산역 4호선 → 이수역 7호선 → 고속터미널역", ""]], "37.356419,126.934637": [[43, 20, 13.5, 1750, "산본역 4호선 → 상록수역 → 10-1번 버스", ""], [55, 11, 24.8, 3200, "3101번 버스 → 서초동에서 5413·405번 버스", "지하철로 가면 58분 (1,850원)"]], "37.361795,126.936339": [[46, 22, 13.6, 1750, "산본역 4호선 → 상록수역 → 10-1번 버스", ""], [51, 10, 24.4, 3200, "3101번 버스 → 서초동에서 5413·405번 버스", "지하철로 가면 59분 (1,950원)"]], "37.373089,126.941957": [[44, 15, 15.5, 1750, "금정역 4호선 → 상록수역 → 10-1번 버스", ""], [49, 17, 21.1, 1850, "금정역 4호선 → 이수역 7호선 → 고속터미널역", ""]], "37.369232,126.943786": [[47, 19, 15.7, 1750, "금정역 4호선 → 상록수역 → 10-1번 버스", ""], [53, 20, 21.3, 1850, "금정역 4호선 → 이수역 7호선 → 고속터미널역", ""]], "37.370216,126.94125": [[47, 19, 15.7, 1750, "금정역 4호선 → 상록수역 → 10-1번 버스", ""], [53, 20, 21.3, 1850, "금정역 4호선 → 이수역 7호선 → 고속터미널역", ""]], "37.372012,126.938651": [[49, 20, 15.8, 1750, "금정역 4호선 → 상록수역 → 10-1번 버스", ""], [54, 22, 21.4, 1850, "금정역 4호선 → 이수역 7호선 → 고속터미널역", ""]], "37.369167,126.938855": [[51, 23, 15.9, 1750, "금정역 4호선 → 상록수역 → 10-1번 버스", ""], [53, 18, 21.9, 1950, "산본시장 10번 버스 → 금정역 4호선 → 이수역 7호선 → 고속터미널역", ""]], "37.401446,126.97432": [[55, 18, 21.2, 1950, "인덕원역 4호선 → 상록수역 → 10-1번 버스", ""], [44, 20, 15.8, 1650, "인덕원역 4호선 → 이수역 7호선 → 고속터미널역", ""]]};
 const SCHOOLS=[["한양대 ERICA (동생)",37.2973,126.8357],["가톨릭대 성의교정 (형)",37.5015,127.0055]];
-const $=i=>document.getElementById(i);
-const map=L.map("map",{zoomSnap:.1,attributionControl:true}).setView([37.38,126.955],13);
-map.createPane("popup").style.zIndex=720;
-const press=(i,v)=>$(i).setAttribute("aria-pressed",v);
+const $=i=>document.getElementById(i),phone=()=>innerWidth<761;
+const map=L.map("map",{zoomSnap:.1,zoomControl:false}).setView([37.38,126.955],13);
+L.control.zoom({position:"topright"}).addTo(map);
+let tab="st",detail=null,full=false,baseMsg="";
 
 /* ---------- 배경 지도: 구글 → 안 되면 오픈스트리트맵 ---------- */
 let base=null;
 function osm(msg){
   if(base)map.removeLayer(base);
   base=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
-  $("base").textContent=msg||"";
+  baseMsg=msg||"";
 }
 const js=u=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=no;document.head.append(s)});
 async function findKey(){
@@ -119,7 +166,7 @@ window.gm_authFailure=()=>{denied=true;osm(NOG)};
   window.__gm=async()=>{
     try{await js("https://unpkg.com/leaflet.gridlayer.googlemutant@0.13.5/dist/Leaflet.GoogleMutant.js");
       if(denied)return;
-      map.removeLayer(base);base=L.gridLayer.googleMutant({type:"roadmap",maxZoom:20}).addTo(map);$("base").textContent="";
+      map.removeLayer(base);base=L.gridLayer.googleMutant({type:"roadmap",maxZoom:20}).addTo(map);baseMsg="";
     }catch(e){osm(NOG)}
   };
   js("https://maps.googleapis.com/maps/api/js?key="+encodeURIComponent(k)+"&language=ko&region=KR&loading=async&callback=__gm").catch(()=>osm(NOG));
@@ -130,29 +177,32 @@ const line=(p,c,w)=>[L.polyline(p,{color:"#fff",weight:w+4,opacity:.9,interactiv
 const names=AREAS.map(a=>a[0]);
 const tip=(m,t,c,d)=>m.bindTooltip(t,{permanent:true,direction:d||"right",className:"lb "+c,offset:[d?0:6,0]});
 const dot=(a,o,c,r)=>L.circleMarker([a,o],{radius:r,color:c,weight:3,fillColor:"#fff",fillOpacity:1});
-const sub=L.layerGroup([...line(G.sub,"#00a5de",6),...G.sts.map(s=>{const m=dot(s[1],s[2],"#00a5de",names.includes(s[0])?7:5);return names.includes(s[0])?m:tip(m,s[0],"st")})]).addTo(map);
+const sub=L.layerGroup([...line(G.sub,"#00a5de",6),...G.sts.map(s=>{const m=dot(s[1],s[2],"#00a5de",names.includes(s[0])?7:5);return names.includes(s[0])?m:tip(m,s[0],"st0")})]).addTo(map);
 const bus=L.layerGroup([...line(G.bus,"#e0232e",5),...G.stops.map(s=>tip(dot(s[1],s[2],"#e0232e",4),s[0],"bs"))]).addTo(map);
 
+/* ---------- 자료 정리 ---------- */
+const man=n=>n.toLocaleString("ko-KR")+"만",won=n=>n.toLocaleString("ko-KR")+"원",sum=r=>r[4]+r[7],py=r=>(r[6]/3.3058).toFixed(1);
+const cm=r=>CM[r[8]+","+r[9]],label=r=>(r[2]||r[1]).replace(",","·"),over=r=>sum(r)>100;
+const nearest=r=>AREAS.reduce((a,b)=>map.distance([r[8],r[9]],[a[1],a[2]])<=map.distance([r[8],r[9]],[b[1],b[2]])?a:b);
+ROOMS.forEach(r=>r.st=nearest(r)[0]);
+const esc=s=>encodeURIComponent(s);
+const kakao=(r,s,n)=>`https://map.kakao.com/link/by/traffic/${esc(r.st+"역 근처 방")},${r[8]},${r[9]}/${esc(n)},${s[1]},${s[2]}`;
+const chev='<svg class="chev" width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.500 1.500l6 6-6 6"/></svg>';
+
 /* ---------- 후보 지역 ---------- */
-const ul=(c,h,l)=>`<h4 class="${c}">${h}</h4><ul>${l.map(x=>`<li>${x}</li>`).join("")}</ul>`;
-const info=a=>{const f=LIFE[a[0]];return `<div class="st-card"><h3>${a[0]}역</h3><h4>통학시간</h4><p><b>동생 · 에리카 약 ${a[6]}분</b><br>4호선 ${a[7]}분 + 셔틀 15분</p><p><b>형 · 고속터미널역 약 ${a[8]}분</b><br>4호선 ${a[9]}분 + 7호선 환승 12분</p>${a[5]?"<p><b>3101번</b> 에리카 30~40분 · 성의교정 35~45분</p>":""}${ul("good","장점",f[0])}${ul("bad","단점",f[1])}<p class="src">후기 출처: ${f[2].map(s=>`<a target="_blank" rel="noopener" href="${s[1]}">${s[0]}</a>`).join(", ")}</p><a class="go" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${a[1]},${a[2]}">구글 지도에서 열기</a></div>`};
 const DIR={"인덕원":"top","평촌":"right","범계":"left","금정":"right","산본":"left","수리산":"right"};
 const circles=AREAS.map(a=>{
-  const c=L.circle([a[1],a[2]],{radius:700,color:"#6b2fd6",weight:3,fillColor:"#6b2fd6",fillOpacity:.2}).addTo(map).bindPopup(info(a),{pane:"popup",maxWidth:300,minWidth:250,maxHeight:Math.min(440,Math.round(innerHeight*.56)),autoPanPaddingTopLeft:[10,10],autoPanPaddingBottomRight:[10,innerWidth<761?100:10]});
+  const c=L.circle([a[1],a[2]],{radius:700,color:"#6b2fd6",weight:2.5,fillColor:"#6b2fd6",fillOpacity:.16}).addTo(map).on("click",e=>{L.DomEvent.stop(e);openSt(a)});
   L.marker([a[1],a[2]],{interactive:false,icon:L.divIcon({className:"",iconSize:[0,0]})}).addTo(map).bindTooltip(a[0]+"역",{permanent:true,direction:DIR[a[0]],offset:DIR[a[0]]==="top"?[0,-8]:[DIR[a[0]]==="left"?-9:9,0],className:"lb area"});
   return c});
-SCHOOLS.forEach(s=>L.circleMarker([s[1],s[2]],{radius:7,color:"#fff",weight:2,fillColor:"#17212b",fillOpacity:1}).addTo(map).bindTooltip(s[0],{permanent:true,direction:s[2]>127?"left":"bottom",className:"lb sch"}));
-$("list").innerHTML=AREAS.map((a,i)=>`<button data-i="${i}"><b>${a[0]}역</b><span>동생(에리카) <strong>${a[6]}분</strong> · 형(고속터미널역) <strong>${a[8]}분</strong></span>${a[5]?"<span><em>3101번</em> 에리카 30~40분 · 성의교정 35~45분</span>":""}</button>`).join("");
-$("list").onclick=e=>{const b=e.target.closest("button");if(!b)return;sheet();const c=circles[b.dataset.i];map.closePopup();map.fitBounds(c.getBounds(),{padding:[10,10],animate:false});c.openPopup(c.getLatLng())};
+SCHOOLS.forEach(s=>L.circleMarker([s[1],s[2]],{radius:7,color:"#fff",weight:2,fillColor:"#1d1d1f",fillOpacity:1}).addTo(map).bindTooltip(s[0],{permanent:true,direction:s[2]>127?"left":"bottom",className:"lb sch"}));
 
-/* ---------- 찜한 방: 가격표가 서로 겹치지 않게 밀어내고, 실제 위치까지 선으로 잇습니다 ---------- */
+/* ---------- 찜한 방 ---------- */
 map.createPane("rooms").style.zIndex=655;map.createPane("leads").style.zIndex=640;
-const rooms=L.layerGroup().addTo(map),man=n=>n.toLocaleString("ko-KR")+"만";
-const card=r=>`<a class="card" target="_blank" rel="noopener" href="https://www.dabangapp.com/room/${r[0]}"><img src="https://d1774jszgerdmk.cloudfront.net/512/${r[10]}" alt="${r[1]} 대표사진" referrerpolicy="no-referrer">${r[1]}${r[2]?" · "+r[2]:""} · ${r[5]}<b>보증금 ${man(r[3])} / 월세 ${man(r[4])}</b>관리비 ${r[7]?r[7]+"만":"없음"} · 합계 월 ${r[4]+r[7]}만${r[4]+r[7]>100?" (100만 초과)":""}<br>${r[6]}㎡ (약 ${(r[6]/3.3058).toFixed(1)}평)<u>다방에서 보기</u></a>`;
-function openRoom(r,ll){L.popup({pane:"popup",maxWidth:250,minWidth:230,offset:[0,-8],autoPanPadding:[12,12]}).setLatLng(ll).setContent(card(r)).openOn(map)}
+const rooms=L.layerGroup().addTo(map);
 function drawRooms(){
   rooms.clearLayers();const z=map.getZoom(),far=z<12,sm=innerWidth<761,W=sm?65:84,H=sm?25:31;
-  if(far){ROOMS.forEach(r=>L.circleMarker([r[8],r[9]],{radius:5,color:"#fff",weight:2,fillColor:"#17212b",fillOpacity:r[4]+r[7]>100?.4:1,pane:"leads"}).on("click",()=>openRoom(r,[r[8],r[9]])).addTo(rooms));return}
+  if(far){ROOMS.forEach(r=>L.circleMarker([r[8],r[9]],{radius:5,color:"#fff",weight:2,fillColor:"#17212b",fillOpacity:r[4]+r[7]>100?.4:1,pane:"leads"}).on("click",()=>openRoom(r)).addTo(rooms));return}
   const G2={};ROOMS.forEach(r=>(G2[r[8]+","+r[9]]??=[]).push(r));
   const cx=map.project([37.3665,126.9385],z).x;
   const N=Object.values(G2).flatMap(g=>g.map((r,i)=>{const p=map.project([r[8],r[9]],z),side=g.length>1?(i%2?1:-1):(!sm&&p.x<cx?-1:1);
@@ -167,24 +217,82 @@ function drawRooms(){
     if(!hit)break}
   N.forEach(({r,p,x,y})=>{const ll=map.unproject([x,y],z);
     if(Math.hypot(x-p.x,y-p.y)>4){L.polyline([[r[8],r[9]],ll],{color:"#17212b",weight:1.5,opacity:.75,interactive:false,pane:"leads"}).addTo(rooms);L.circleMarker([r[8],r[9]],{radius:3,color:"#17212b",fillOpacity:1,interactive:false,pane:"leads"}).addTo(rooms)}
-    L.marker(ll,{pane:"rooms",title:`${r[1]} 보증금 ${man(r[3])} 월세 ${man(r[4])}`,icon:L.divIcon({className:"",iconSize:[0,0],html:`<button class="pill${r[4]+r[7]>100?" dim":""}" tabindex="-1">${r[3]}/${r[4]}</button>`})}).on("click",()=>openRoom(r,ll)).addTo(rooms)})
+    L.marker(ll,{pane:"rooms",title:`${r[1]} 보증금 ${man(r[3])} 월세 ${man(r[4])}`,icon:L.divIcon({className:"",iconSize:[0,0],html:`<button class="pill${r[4]+r[7]>100?" dim":""}${detail&&detail.room===r?" on":""}" tabindex="-1">${r[3]}/${r[4]}</button>`})}).on("click",()=>openRoom(r)).addTo(rooms)})
 }
-map.on("zoomend",drawRooms);addEventListener("resize",()=>setTimeout(drawRooms,200));
-$("tRoom").onclick=()=>{const on=map.hasLayer(rooms);on?map.removeLayer(rooms):map.addLayer(rooms);press("tRoom",!on)};
 
-/* ---------- 버튼 ---------- */
-const side=document.querySelector("aside"),sheet=m=>{side.classList.remove("set","time");if(m){side.classList.add(m);side.scrollTop=0}
-  $("bSet").setAttribute("aria-expanded",m==="set");$("bTime").setAttribute("aria-expanded",m==="time")};
-$("bSet").onclick=()=>sheet("set");$("bTime").onclick=()=>sheet("time");$("x").onclick=()=>sheet();map.on("click",()=>sheet());
-const near=()=>{sheet();map.closePopup();map.fitBounds(L.featureGroup(circles).getBounds().extend([37.3505,126.9245]),innerWidth<761?{paddingTopLeft:[22,50],paddingBottomRight:[8,100]}:{padding:[14,14]});press("vNear",true);press("vAll",false)};
-const all=()=>{sheet();map.closePopup();map.fitBounds([[37.29,126.785],[37.506,127.035]],{padding:[14,14]});press("vNear",false);press("vAll",true)};
-$("vNear").onclick=near;$("vAll").onclick=all;
-const rad=r=>{circles.forEach(c=>c.setRadius(r));press("r700",r===700);press("r1000",r===1000)};
-$("r700").onclick=()=>rad(700);$("r1000").onclick=()=>rad(1000);
-[["tSub",sub],["tBus",bus]].forEach(([i,l])=>$(i).onclick=()=>{const on=map.hasLayer(l);on?map.removeLayer(l):map.addLayer(l);press(i,!on)});
-const lod=()=>{$("map").classList.toggle("mid",map.getZoom()<13.8);lod0()};
-const lod0=()=>$("map").classList.toggle("far",map.getZoom()<12.5);
-map.on("zoomend",lod);near();lod();drawRooms();
+map.on("zoomend",drawRooms);addEventListener("resize",()=>setTimeout(drawRooms,200));
+
+/* ---------- 지도 움직이기: 패널에 가리지 않는 쪽 가운데로 ---------- */
+const shown=()=>phone()?tab!=="map"||!!detail:true;
+const pad=()=>phone()?{paddingTopLeft:[16,30],paddingBottomRight:[12,shown()?Math.round(innerHeight*.56):24]}:{paddingTopLeft:[(tab==="cmp"&&!detail?Math.min(760,innerWidth-340):392)+32,20],paddingBottomRight:[30,20]};
+let view="near",radius=700;
+const fit=()=>{view==="near"?map.fitBounds(L.featureGroup(circles).getBounds().extend([37.3505,126.9245]),pad()):map.fitBounds([[37.29,126.785],[37.506,127.035]],pad())};
+
+/* ---------- 화면 ---------- */
+const trip=(r,i)=>{const t=cm(r)[i],s=SCHOOLS[i],n=i?"가톨릭대 성의교정":"한양대 ERICA";return `<div class="trip"><em class="who">${i?"형":"동생"} · ${n}</em><div class="big">${t[0]}<u>분</u></div><p><b>${t[4]}</b></p><p>걷는 시간 ${t[1]}분 포함 · ${t[2]}km · ${won(t[3])}</p>${t[5]?`<p>${t[5]}</p>`:""}<a target="_blank" rel="noopener" href="${kakao(r,s,n)}">카카오맵에서 경로 보기</a></div>`};
+const roomRow=r=>`<button class="row" data-r="${ROOMS.indexOf(r)}"><span>${label(r)} · ${man(r[3])}/${man(r[4])}<small>월 합계 ${sum(r)}만 · ${py(r)}평 · 동생 ${cm(r)[0][0]}분 · 형 ${cm(r)[1][0]}분</small></span>${chev}</button>`;
+const ops=(l,c,h)=>`<h2 class="hd" style="--c:var(--${c})">${h}</h2><div class="box">${l.map(o=>`<div class="op" style="--c:var(--${c})"><i>${o[0]}</i><span>${o[1]}</span><a target="_blank" rel="noopener" href="${o[3]}">${o[2]}</a></div>`).join("")}</div>`;
+const V={
+  st:()=>["후보 역 6곳","역에서 학교까지 걸리는 시간",AREAS.map((a,i)=>`<button class="st" data-a="${i}"><h2>${a[0]}역 <small>찜한 방 ${ROOMS.filter(r=>r.st===a[0]).length}개</small></h2><div><span>동생 <b>${a[6]}분</b></span><span>형 <b>${a[8]}분</b></span></div></button>`).join("")+
+    `<p class="note">열차를 탄 뒤부터 잰 대략 시간입니다. 동생은 한대앞역 셔틀까지(기다림 5분, 이동 10분), 형은 이수역에서 7호선으로 갈아타 고속터미널역까지입니다. 고속터미널역에서 성의교정은 걸어서 10분쯤 더 걸립니다.</p><p class="note">방마다 잰 문 앞~학교 시간은 ‘방 비교’에 있습니다.</p>`],
+  cmp:()=>["방 비교","누르면 사진과 자세한 경로가 나옵니다",cmp()],
+  set:()=>["지도 설정","",`<p class="cap" style="margin-top:4px">보기</p><div class="seg" data-g="view"><button data-v="near" aria-pressed="${view==="near"}">후보 6곳</button><button data-v="all" aria-pressed="${view==="all"}">학교까지 전체</button></div>
+    <p class="cap">역 주변 원</p><div class="seg" data-g="rad"><button data-v="700" aria-pressed="${radius===700}">700m</button><button data-v="1000" aria-pressed="${radius===1000}">1km</button></div>
+    <p class="cap">지도에 표시</p><div class="box">${[["sub","4호선","var(--l4)",sub],["bus","3101번 버스","var(--bus)",bus],["room","찜한 방 18개","var(--ink)",rooms]].map(([k,n,c,l])=>`<button class="row" role="switch" data-l="${k}" aria-checked="${map.hasLayer(l)}"><i class="key" style="background:${c}"></i><span>${n}</span><i class="sw"></i></button>`).join("")}</div>
+    <p class="cap">알아두기</p><p class="note">지도의 가격표는 보증금/월세입니다. 작고 흐린 가격표는 월세와 관리비를 더해 100만 원이 넘는 방입니다.</p><p class="note">방 정보는 2026년 12월 20일 다방 찜 목록 기준입니다. 원룸·투룸·쓰리룸은 다방이 대략적인 위치만 공개해 실제 집과 조금 다를 수 있고, 통학시간도 그만큼 달라집니다.</p><p class="note">700m는 걸어서 10~15분, 1km는 15~20분쯤입니다. 3101번 선은 원시역에서 강남역으로 가는 방향이며 실제 경로와 조금 다를 수 있습니다.</p><p class="note">${baseMsg}</p>`],
+  area:a=>{const f=LIFE[a[0]],rs=ROOMS.filter(r=>r.st===a[0]);return [a[0]+"역",`찜한 방 ${rs.length}개`,`<div class="box two"><div><em>동생 · 에리카</em><div class="big">${a[6]}<u>분</u></div><em>4호선 ${a[7]}분 + 셔틀 15분</em></div><div><em>형 · 고속터미널역</em><div class="big">${a[8]}<u>분</u></div><em>4호선 ${a[9]}분 + 환승 12분</em></div></div>
+    ${a[5]?'<p class="note">3101번 버스도 섭니다. 에리카 30~40분, 성의교정 35~45분쯤이고 기다리는 시간은 따로입니다.</p>':""}${ops(f[0],"good","좋다는 의견")}${ops(f[1],"bad","아쉽다는 의견")}<h2 class="hd">정리하면</h2><div class="box pad">${f[2]}</div><p class="note">거주 후기를 짧게 간추린 것입니다. 개인 의견이라 건물과 시기에 따라 다를 수 있습니다.</p>
+    ${rs.length?`<h2 class="hd">이 역 근처 찜한 방</h2><div class="box">${rs.map(roomRow).join("")}</div>`:""}<a class="cta" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${a[1]},${a[2]}">구글 지도에서 열기</a>`]},
+  room:r=>[label(r),`${r.st}역 근처 · ${r[1]} · ${r[5]}`,`<div class="box"><a target="_blank" rel="noopener" href="https://www.dabangapp.com/room/${r[0]}"><img class="photo" src="https://d1774jszgerdmk.cloudfront.net/512/${r[10]}" alt="${label(r)} 대표사진" referrerpolicy="no-referrer"></a><div class="box pad" style="margin:0"><div class="price">보증금 ${man(r[3])}<br>월세 ${man(r[4])}</div></div><div class="facts"><div><small>관리비</small>${r[7]?r[7]+"만":"없음"}</div><div class="${over(r)?"warn":""}"><small>월 합계</small>${sum(r)}만</div><div><small>면적</small>${r[6]}㎡<small>약 ${py(r)}평</small></div></div></div>
+    <a class="cta" target="_blank" rel="noopener" href="https://www.dabangapp.com/room/${r[0]}">다방에서 보기</a><h2 class="hd">이 방에서 학교까지</h2><div class="box">${trip(r,0)}${trip(r,1)}</div><p class="note">카카오맵 대중교통 길찾기 결과입니다(2026년 12월 20일). 버스를 기다리는 시간에 따라 더 걸릴 수 있습니다. 에리카 셔틀은 카카오맵에 없어 시내버스 기준입니다.</p>`]
+};
+/* 방 비교표 */
+let sort="sum",kind="all",cheap=false;
+const KEY={sum:sum,e:r=>cm(r)[0][0],c:r=>cm(r)[1][0],both:r=>cm(r)[0][0]+cm(r)[1][0],area:r=>-r[6],dep:r=>r[3]};
+function cmp(){
+  const l=ROOMS.filter(r=>(kind==="all"||(kind==="apt"?r[1]==="아파트":kind==="one"?r[1]==="원룸":/투룸|쓰리룸/.test(r[1])))&&(!cheap||!over(r))).sort((a,b)=>KEY[sort](a)-KEY[sort](b)||sum(a)-sum(b));
+  const min=k=>Math.min(...l.map(KEY[k])),m={};for(const k in KEY)m[k]=min(k);
+  const c=(k,r,h,x="")=>`<td class="${x} ${KEY[k](r)===m[k]?"b":""}">${h}</td>`,th=(k,h,x="")=>`<th class="${x} ${sort===k?"s":""}">${h}</th>`;
+  return `<div class="seg" data-g="kind">${[["all","전체"],["apt","아파트"],["multi","투·쓰리룸"],["one","원룸"]].map(([v,n])=>`<button data-v="${v}" aria-pressed="${kind===v}">${n}</button>`).join("")}</div>
+  <div class="ctl"><label>정렬<select id="sort">${[["sum","월 합계 낮은 순"],["both","둘이 합쳐 가까운 순"],["e","동생 가까운 순"],["c","형 가까운 순"],["area","넓은 순"],["dep","보증금 낮은 순"]].map(([v,n])=>`<option value="${v}" ${sort===v?"selected":""}>${n}</option>`).join("")}</select></label><button role="switch" data-l="cheap" aria-checked="${cheap}">100만 이하<i class="sw"></i></button></div>
+  <table><thead><tr><th>방 ${l.length}개</th>${th("sum","월 합계")}${th("dep","보증금","pc")}<th class="pc">월세+관리비</th>${th("area","면적","pc")}${th("e","동생")}${th("c","형")}${th("both","둘 합계","pc")}</tr></thead><tbody>${l.map(r=>`<tr data-r="${ROOMS.indexOf(r)}" class="${over(r)?"over":""}"><td><button><img src="https://d1774jszgerdmk.cloudfront.net/512/${r[10]}" alt="" loading="lazy" referrerpolicy="no-referrer"><span>${label(r)}<small>${r.st}역 · ${r[5]}<span class="mo"><br>${py(r)}평<br>보증금 ${man(r[3])}</span></small></span></button></td>${c("sum",r,sum(r)+"만")}${c("dep",r,man(r[3]),"pc")}<td class="pc">${r[4]}+${r[7]}</td>${c("area",r,`${py(r)}평<small>${r[6]}㎡</small>`,"pc")}${c("e",r,cm(r)[0][0]+"분")}${c("c",r,cm(r)[1][0]+"분")}${c("both",r,KEY.both(r)+"분","pc")}</tr>`).join("")}</tbody></table>
+  <p class="note" style="margin-top:12px">초록색은 이 목록에서 가장 좋은 값입니다. 통학시간은 카카오맵으로 잰 문 앞~학교 시간이며, 버스를 기다리는 시간에 따라 더 걸릴 수 있습니다. 월 합계는 월세와 관리비이고 전기·가스·수도 요금은 다를 수 있습니다.</p>`}
+
+const sheet=$("sheet"),body=$("body"),top_=$("top");
+function render(keep){
+  const v=detail?(detail.room?V.room(detail.room):V.area(detail.area)):V[tab==="map"?"st":tab]();
+  top_.children[0].textContent=v[0];top_.children[1].textContent=v[1];top_.children[1].hidden=!v[1];body.innerHTML=v[2];if(!keep)body.scrollTop=0;
+  $("x").classList.toggle("home",!detail);$("x").setAttribute("aria-label",detail?"뒤로":"닫기");
+  $("panel").classList.toggle("wide",!phone()&&tab==="cmp"&&!detail);
+  sheet.classList.toggle("open",shown());sheet.classList.toggle("full",full);sheet.style.transform="";
+  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===(phone()||tab!=="map"?tab:"st")));
+}
+function go(t){const same=t===tab&&!detail;tab=t;detail=null;full=t==="cmp";render();drawRooms();if(t==="map"&&same)fit()}
+function focus(ll,z){const p=map.project(ll,z),h=innerHeight*.56;map.setView(map.unproject(phone()?p.add([0,h/2-10]):p.subtract([212,0]),z),z)}
+function openRoom(r){detail={room:r};full=false;render();drawRooms();focus([r[8],r[9]],Math.max(map.getZoom(),15))}
+function openSt(a){detail={area:a};full=false;render();drawRooms();map.fitBounds(L.latLng(a[1],a[2]).toBounds(1500),phone()?{paddingBottomRight:[0,Math.round(innerHeight*.5)]}:pad())}
+const back=()=>{detail=null;if(phone()&&tab!=="cmp")tab="map";full=tab==="cmp";render();drawRooms()};
+$("x").onclick=()=>detail?back():go("map");
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(b)go(b.dataset.t)};
+map.on("click",()=>{if(phone()&&shown()){detail=null;tab="map";full=false;render();drawRooms()}});
+body.onclick=e=>{
+  const t=e.target.closest("[data-r],[data-a],[data-l],[data-g] button");if(!t)return;const d=t.dataset;
+  if(d.r)return openRoom(ROOMS[d.r]);if(d.a)return openSt(AREAS[d.a]);
+  if(d.l==="cheap"){cheap=!cheap;return render(1)}
+  if(d.l){const l={sub,bus,room:rooms}[d.l];map.hasLayer(l)?map.removeLayer(l):map.addLayer(l);return render(1)}
+  const g=t.parentElement.dataset.g;
+  if(g==="kind")kind=d.v;if(g==="view"){view=d.v;fit()}if(g==="rad"){radius=+d.v;circles.forEach(c=>c.setRadius(radius))}
+  render(1)};
+body.onchange=e=>{if(e.target.id==="sort"){sort=e.target.value;render(1)}};
+/* 휴대폰: 손잡이를 위로 끌면 크게, 아래로 끌면 닫기 */
+let y0=null,dy=0;
+top_.onpointerdown=e=>{if(!phone()||e.target.closest("button"))return;y0=e.clientY;dy=0;top_.setPointerCapture(e.pointerId);sheet.classList.add("drag")};
+top_.onpointermove=e=>{if(y0===null)return;dy=e.clientY-y0;sheet.style.transform=`translateY(${Math.max(dy,-24)}px)`};
+top_.onpointerup=top_.onpointercancel=()=>{if(y0===null)return;y0=null;sheet.classList.remove("drag");sheet.style.transform="";
+  if(dy<-40){full=true;render(1)}else if(dy>70){if(full&&tab!=="cmp"){full=false;render(1)}else if(detail)back();else go("map")}};
+const lod=()=>{$("map").classList.toggle("mid",map.getZoom()<13.8);$("map").classList.toggle("far",map.getZoom()<12.5)};
+map.on("zoomend",lod);let was=phone();addEventListener("resize",()=>{if(was!==phone()){was=phone();if(!was&&tab==="map")tab="st";render()}});
+if(phone())tab="map";render();fit();lod();drawRooms();
 </script>
 </body>
 </html>
