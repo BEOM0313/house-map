@@ -150,7 +150,7 @@ function drawRooms(){
   if(far){ROOMS.forEach(r=>L.circleMarker([r[8],r[9]],{radius:5,color:"#fff",weight:2,fillColor:"#17212b",fillOpacity:1,pane:"leads"}).on("click",()=>openRoom(r,[r[8],r[9]])).addTo(rooms));return}
   const G2={};ROOMS.forEach(r=>(G2[r[8]+","+r[9]]??=[]).push(r));
   const cx=map.project([37.3665,126.9385],z).x;
-  const N=Object.values(G2).flatMap(g=>g.map((r,i)=>{const p=map.project([r[8],r[9]],z),side=g.length>1?(i%2?1:-1):(p.x<cx?-1:1);
+  const N=Object.values(G2).flatMap(g=>g.map((r,i)=>{const p=map.project([r[8],r[9]],z),side=g.length>1?(i%2?1:-1):(!sm&&p.x<cx?-1:1);
     return{r,p,x:p.x+side*(W/2+3),y:p.y+(Math.floor(i/2)-(Math.ceil(g.length/2)-1)/2)*H}}));
   const fix=AREAS.map(a=>{const p=map.project([a[1],a[2]],z),d=DIR[a[0]],w=sm?50:68;return{x:p.x+(d==="top"?0:d==="left"?-w/2-9:w/2+9),y:p.y+(d==="top"?-22:0),w:w,h:30}});
   for(let k=0;k<260;k++){let hit=0;
@@ -171,7 +171,7 @@ $("tRoom").onclick=()=>{const on=map.hasLayer(rooms);on?map.removeLayer(rooms):m
 const side=document.querySelector("aside"),sheet=m=>{side.classList.remove("set","time");if(m){side.classList.add(m);side.scrollTop=0}
   $("bSet").setAttribute("aria-expanded",m==="set");$("bTime").setAttribute("aria-expanded",m==="time")};
 $("bSet").onclick=()=>sheet("set");$("bTime").onclick=()=>sheet("time");$("x").onclick=()=>sheet();map.on("click",()=>sheet());
-const near=()=>{sheet();map.closePopup();map.fitBounds(L.featureGroup(circles).getBounds().extend([37.3505,126.9245]),innerWidth<761?{paddingTopLeft:[8,50],paddingBottomRight:[8,100]}:{padding:[14,14]});press("vNear",true);press("vAll",false)};
+const near=()=>{sheet();map.closePopup();map.fitBounds(L.featureGroup(circles).getBounds().extend([37.3505,126.9245]),innerWidth<761?{paddingTopLeft:[22,50],paddingBottomRight:[8,100]}:{padding:[14,14]});press("vNear",true);press("vAll",false)};
 const all=()=>{sheet();map.closePopup();map.fitBounds([[37.29,126.785],[37.506,127.035]],{padding:[14,14]});press("vNear",false);press("vAll",true)};
 $("vNear").onclick=near;$("vAll").onclick=all;
 const rad=r=>{circles.forEach(c=>c.setRadius(r));press("r700",r===700);press("r1000",r===1000)};
