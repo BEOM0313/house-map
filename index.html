@@ -156,7 +156,7 @@ $("map").addEventListener("wheel",e=>{
 },{passive:false});
 function spin(){
   const w=wheel,end=Math.abs(w.goal-w.z)<.002&&performance.now()-w.t>110;
-  w.z+=(w.goal-w.z)*.22;
+  const n=performance.now();w.z+=(w.goal-w.z)*(1-Math.exp(-Math.min(50,n-(w.f||n-8))/85));w.f=n;
   const c=map.unproject(map.project(w.ll,w.z).subtract(w.pt.subtract(map.getSize().divideBy(2))),w.z);
   if(end){wheel=null;map._move(c,w.z);map._moveEnd(true)}else{map._move(c,w.z,{pinch:true,round:false});requestAnimationFrame(spin)}
 }
